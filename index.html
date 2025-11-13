@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8" />
+    <title>Matrix Chat</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/alpinejs" defer></script>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+<div x-data="chatApp()" x-init="init()"
+     class="bg-white p-6 rounded-2xl shadow-xl w-full max-w-md transition-all duration-300"
+     :class="accessToken ? 'max-w-5xl' : 'max-w-md'">
+
+    <div class="flex items-center justify-between mb-4">
+        <h1 class="text-xl font-bold">Matrix Chat</h1>
+        <span class="text-xs text-gray-500">Tailwind + Alpine</span>
+    </div>
+
+    <template x-if="!accessToken">
+        <div>
+            <h2 class="text-lg font-semibold mb-4">Вхід до облікового запису</h2>
+
+            <label class="text-sm text-gray-600">Ім’я користувача (без @ та :matrix.org)</label>
+            <input x-model="username" placeholder="напр. sadova_21"
+                   class="border p-2 w-full mb-3 rounded focus:outline-none focus:ring" />
+
+            <label class="text-sm text-gray-600">Пароль</label>
+            <input x-model="password" type="password" placeholder="Ваш пароль Matrix"
+                   class="border p-2 w-full mb-3 rounded focus:outline-none focus:ring" />
+
+            <button @click="login()"
+                    class="bg-blue-600 hover:bg-blue-700 text-white p-2.5 w-full rounded-lg font-medium">
+                Увійти
+            </button>
+
+            <p x-show="error" x-text="error" class="text-red-600 mt-3"></p>
+        </div>
+    </template>
+
+    <template x-if="accessToken">
+        <div>
+            <div class="flex items-start justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="text-lg font-semibold">Ви успішно авторизувались</h2>
+                    <p class="text-sm text-gray-600">Ваша панель керування</p>
+                </div>
+                <button @click="logout()" class="text-sm px-3 py-1.5 rounded-lg border hover:bg-gray-50">
+                    Вийти
+                </button>
+            </div>
+
+            <div class="mb-3 p-3 bg-gray-100 rounded-lg text-sm break-words">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:gap-2">
+                    <span class="font-semibold">Your Matrix ID:</span>
+                    <span class="text-gray-800" x-text="userId ? userId : 'Завантаження…'"></span>
+                </div>
+                <div class="mt-1 text-gray-500">
+                    Хост: <span x-text="homeserver || 'matrix.org'"></span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 h-[550px]">
+                <div class="lg:col-span-1 border rounded-xl p-3 overflow-auto">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-blue-600/10 text-blue-700
+                            flex items-center justify-center font-semibold select-none"
+                                 x-text="initialsFrom(resume.name || userId)"></div>
+                            <div>
+                                <h3 class="font-semibold leading-5">Резюме</h3>
+                                <div class="text-xs text-gray-500" x-text="resume.role || '—'"></div>
+                            </div>
+                        </div>
+                        <button @click="editResume = !editResume"
+                                class="text-xs px-2 py-1 border rounded hover:bg-gray-50">
+                            <span x-text="editResume ? 'Готово' : 'Редагувати'"></span>
+                        </button>
+                    </div>
+
+                    <div x-show="!editResume" class="space-y-2">
+                        <div><div class="text-xs text-gray-500">Ім’я</div><div class="font-medium" x-text="resume.name"></div></div>
+                        <div><div class="text-xs text-gray-500">Роль</div><div class="font-medium" x-text="resume.role"></div></div>
+                        <div><div class="text-xs text-gray-500">Про себе</div><div class="text-sm text-gray-700 whitespace-pre-wrap" x-text="resume.bio"></div></div>
+                        <div>
+                            <div class="text-xs text-gray-500">GitHub</div>
+                            <a :href="resume.github" target="_blank" class="text-blue-600 underline text-sm" x-text="resume.github"></a>
+                        </div>
+                        <div>
+                            <div class="text-xs text-gray-500">Навички</div>
+                            <div class="flex flex-wrap gap-2 mt-1">
+                                <template x-for="tag in resume.skills" :key="tag">
+                                    <span class="text-xs px-2 py-1 rounded-full bg-gray-100 border" x-text="tag"></span>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div x-show="editResume" class="space-y-2">
+                        <input x-model="resume.name"  class="w-full border rounded p-2 text-sm" placeholder="Ім’я / псевдонім" />
+                        <input x-model="resume.role"  class="w-full border rounded p-2 text-sm" placeholder="Роль" />
+                        <textarea x-model="resume.bio" rows="4" class="w-full border rounded p-2 text-sm" placeholder="Про себе"></textarea>
+                        <input x-model="resume.github" class="w-full border rounded p-2 text-sm" placeholder="Посилання на GitHub" />
+                        <input :value="resume.skills.join(', ')"
+                               @input="resume.skills = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)"
+                               class="w-full border rounded p-2 text-sm" placeholder="Навички через кому" />
+                        <button @click="saveResume()" class="bg-blue-600 hover:bg-blue-700 text-white text-sm px-3 py-2 rounded">
+                            Зберегти
+                        </button>
+                        <p x-show="resumeSaved" class="text-xs text-green-600">Збережено ✅</p>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-2 border rounded-xl p-3 overflow-auto">
+                    <h3 class="font-semibold mb-2">Панель</h3>
+                    <p class="text-sm text-gray-600">Тут можна додати чат або інші модулі.</p>
+                </div>
+            </div>
+        </div>
+    </template>
+</div>
+
+<script>
+    const MATRIX_BASE = "https://matrix.org";
+    const LOGIN_ENDPOINT = "/_matrix/client/v3/login";
+    const LS_TOKEN_KEY = "matrix_access_token";
+    const LS_USERID_KEY = "matrix_user_id";
+    const LS_RESUME_KEY = "matrix_resume";
+
+    function chatApp() {
+        return {
+            username: "",
+            password: "",
+            accessToken: "",
+            userId: "",
+            homeserver: "matrix.org",
+            error: "",
+            editResume: false,
+            resumeSaved: false,
+
+            resume: {
+                name: "Nastia",
+                role: "Музикант / Художниця",
+                bio: "Люблю малювати, грати на гітарі та барабанах. Створюю музику під псевдонімом Sadova.",
+                github: "https://github.com/Sadova21",
+                skills: ["Гітара", "Барабани", "Малювання", "Музика", "Sound Design"]
+            },
+
+            initialsFrom(str) {
+                if (!str) return "??";
+                const clean = String(str).replace(/^@/, "").replace(/:.+$/, "");
+                const parts = clean.split(/[._\s-]+/).filter(Boolean);
+                return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase();
+            },
+
+            init() {
+                const t = localStorage.getItem(LS_TOKEN_KEY);
+                const u = localStorage.getItem(LS_USERID_KEY);
+                if (t && u) {
+                    this.accessToken = t;
+                    this.userId = u;
+                    this.homeserver = (u.split(":")[1] || "matrix.org");
+                }
+                const stored = localStorage.getItem(LS_RESUME_KEY);
+                if (stored) this.resume = JSON.parse(stored);
+            },
+
+            async login() {
+                try {
+                    const res = await fetch(MATRIX_BASE + LOGIN_ENDPOINT, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            type: "m.login.password",
+                            identifier: { type: "m.id.user", user: this.username },
+                            password: this.password
+                        }),
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.access_token) {
+                        this.accessToken = data.access_token;
+                        this.userId = data.user_id;
+                        localStorage.setItem(LS_TOKEN_KEY, this.accessToken);
+                        localStorage.setItem(LS_USERID_KEY, this.userId);
+                    } else this.error = "Невірний логін або пароль.";
+                } catch {
+                    this.error = "Помилка мережі під час авторизації.";
+                }
+            },
+
+            logout() {
+                this.accessToken = "";
+                localStorage.removeItem(LS_TOKEN_KEY);
+                localStorage.removeItem(LS_USERID_KEY);
+            },
+
+            saveResume() {
+                localStorage.setItem(LS_RESUME_KEY, JSON.stringify(this.resume));
+                this.resumeSaved = true;
+                setTimeout(() => (this.resumeSaved = false), 1500);
+            },
+        };
+    }
+</script>
+</body>
+</html>
